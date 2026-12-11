@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Web RIVALS - Futuristic FPS. Enter the battle. Fight. Compete. Dominate." />
+  <title>Web RIVALS — ENTER THE BATTLE.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <!-- ===== HEADER ===== -->
+  <header class="site-header" id="siteHeader">
+    <div class="header-inner">
+      <a href="#home" class="logo" aria-label="Web RIVALS Home">
+        <span class="logo-mark">WR</span>
+        <span class="logo-text">WEB<span class="logo-accent">RIVALS</span></span>
+      </a>
+
+      <nav class="main-nav" id="mainNav" aria-label="Main navigation">
+        <ul>
+          <li><a href="#home" class="nav-link active" data-i18n="nav_home">HOME</a></li>
+          <li><a href="#game" class="nav-link" data-i18n="nav_game">GAME</a></li>
+          <li><a href="#news" class="nav-link" data-i18n="nav_news">NEWS</a></li>
+          <li><a href="#ranking" class="nav-link" data-i18n="nav_ranking">RANKING</a></li>
+          <li><a href="#account" class="nav-link" data-i18n="nav_account">ACCOUNT</a></li>
+        </ul>
+      </nav>
+
+      <div class="header-actions">
+        <div class="lang-switch" role="group" aria-label="Language switch">
+          <button class="lang-btn active" data-lang="jp" type="button">JP</button>
+          <button class="lang-btn" data-lang="en" type="button">EN</button>
+        </div>
+        <button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ===== HERO ===== -->
+    <section class="hero" id="home">
+      <div class="hero-bg" aria-hidden="true">
+        <div class="grid-overlay"></div>
+        <div class="glow glow-1"></div>
+        <div class="glow glow-2"></div>
+      </div>
+      <div class="hero-content">
+        <p class="hero-eyebrow" data-i18n="hero_eyebrow">FUTURISTIC FPS EXPERIENCE</p>
+        <h1 class="hero-title" data-i18n="hero_title">ENTER THE BATTLE.</h1>
+        <p class="hero-sub" data-i18n="hero_sub">FIGHT. COMPETE. DOMINATE.</p>
+        <div class="hero-actions">
+          <a href="#account" class="btn btn-primary" data-i18n="hero_play">PLAY NOW</a>
+          <a href="#news" class="btn btn-ghost" data-i18n="hero_learn">LEARN MORE</a>
+        </div>
+      </div>
+      <div class="hero-scroll" aria-hidden="true"><span></span></div>
+    </section>
+
+    <!-- ===== GAME ===== -->
+    <section class="section game-section" id="game">
+      <div class="container">
+        <header class="section-head">
+          <span class="section-tag" data-i18n="game_tag">THE GAME</span>
+          <h2 class="section-title" data-i18n="game_title">WELCOME TO THE ARENA</h2>
+          <p class="section-desc" data-i18n="game_desc">
+            Web RIVALS is a fast-paced futuristic FPS where skill, strategy, and speed decide everything. Dominate the arena and climb the global ranks.
+          </p>
+        </header>
+
+        <div class="cards">
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">⚡</div>
+            <h3 data-i18n="feat1_title">LIGHTNING COMBAT</h3>
+            <p data-i18n="feat1_desc">Fast, responsive gunplay built for competitive FPS players who crave precision.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">🎯</div>
+            <h3 data-i18n="feat2_title">RANKED COMPETITION</h3>
+            <p data-i18n="feat2_desc">Climb the global leaderboard. Every match counts toward your competitive rank.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">🛰️</div>
+            <h3 data-i18n="feat3_title">FUTURISTIC ARSENAL</h3>
+            <p data-i18n="feat3_desc">Master a suite of next-gen weapons and sci-fi gadgets tailored to your playstyle.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">🌐</div>
+            <h3 data-i18n="feat4_title">GLOBAL SERVERS</h3>
+            <p data-i18n="feat4_desc">Play with rivals worldwide on low-latency servers optimized for competition.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== NEWS ===== -->
+    <section class="section news-section" id="news">
+      <div class="container">
+        <header class="section-head">
+          <span class="section-tag" data-i18n="news_tag">LATEST UPDATES</span>
+          <h2 class="section-title" data-i18n="news_title">NEWS &amp; ANNOUNCEMENTS</h2>
+          <p class="section-desc" data-i18n="news_desc">Stay up to date with patches, events, and maintenance info.</p>
+        </header>
+
+        <div class="news-list" id="newsList"><!-- rendered by JS --></div>
+      </div>
+    </section>
+
+    <!-- ===== RANKING ===== -->
+    <section class="section ranking-section" id="ranking">
+      <div class="container">
+        <header class="section-head">
+          <span class="section-tag" data-i18n="rank_tag">GLOBAL LEADERBOARD</span>
+          <h2 class="section-title" data-i18n="rank_title">TOP RIVALS</h2>
+          <p class="section-desc" data-i18n="rank_desc">The top players dominating the arena this season.</p>
+        </header>
+
+        <div class="rank-table" role="table" aria-label="Player ranking">
+          <div class="rank-row rank-head" role="row">
+            <span role="columnheader" data-i18n="rank_col_rank">RANK</span>
+            <span role="columnheader" data-i18n="rank_col_player">PLAYER</span>
+            <span role="columnheader" data-i18n="rank_col_points">POINTS</span>
+          </div>
+          <div id="rankBody" role="rowgroup"><!-- rendered by JS --></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== ACCOUNT ===== -->
+    <section class="section account-section" id="account">
+      <div class="container">
+        <div class="account-panel">
+          <span class="section-tag" data-i18n="account_tag">ACCOUNT</span>
+          <h2 class="section-title" data-i18n="account_title">JOIN THE RIVALS</h2>
+          <p class="section-desc" data-i18n="account_desc">
+            Create your account to save your progress, track your rank, and compete with players worldwide.
+          </p>
+          <div class="account-actions">
+            <button class="btn btn-primary" id="loginBtn" type="button" data-i18n="account_login">LOGIN</button>
+            <button class="btn btn-outline" id="registerBtn" type="button" data-i18n="account_register">SIGN UP</button>
+          </div>
+          <p class="account-note" data-i18n="account_note">* Authentication will be available in a future update.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== FOOTER ===== -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <a href="#home" class="logo" aria-label="Web RIVALS Home">
+          <span class="logo-mark">WR</span>
+          <span class="logo-text">WEB<span class="logo-accent">RIVALS</span></span>
+        </a>
+        <p class="footer-tagline" data-i18n="footer_tagline">Fight. Compete. Dominate.</p>
+      </div>
+
+      <nav class="footer-nav" aria-label="Footer navigation">
+        <div class="footer-col">
+          <h4 data-i18n="footer_site">SITE</h4>
+          <ul>
+            <li><a href="#home" data-i18n="nav_home">HOME</a></li>
+            <li><a href="#game" data-i18n="nav_game">GAME</a></li>
+            <li><a href="#news" data-i18n="nav_news">NEWS</a></li>
+            <li><a href="#ranking" data-i18n="nav_ranking">RANKING</a></li>
+            <li><a href="#account" data-i18n="nav_account">ACCOUNT</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4 data-i18n="footer_legal">LEGAL</h4>
+          <ul>
+            <li><a href="#" data-i18n="footer_terms">Terms of Service</a></li>
+            <li><a href="#" data-i18n="footer_privacy">Privacy Policy</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-bottom">
+      <p data-i18n="footer_copyright">© 2025 Web RIVALS. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

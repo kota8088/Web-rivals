@@ -1,0 +1,490 @@
+/* ============================================================
+   Web RIVALS — Game UI Styles (Phase 2-1)
+   ============================================================ */
+
+:root {
+  --c-bg: #0a0e1a;
+  --c-primary: #00b4ff;
+  --c-silver: #c0c8d8;
+  --c-white: #eaf2ff;
+  --c-muted: #8a94a8;
+  --font-display: 'Orbitron', 'Rajdhani', sans-serif;
+  --font-body: 'Rajdhani', 'Segoe UI', system-ui, sans-serif;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--c-bg);
+  font-family: var(--font-body);
+  color: var(--c-white);
+}
+
+#game-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- オーバーレイ ---------- */
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 9, 17, 0.92);
+  z-index: 100;
+  transition: opacity 0.3s ease;
+}
+
+.overlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- 開始画面 ---------- */
+.start-panel {
+  text-align: center;
+  padding: 48px 56px;
+  background: rgba(20, 27, 48, 0.8);
+  border: 1px solid rgba(0, 180, 255, 0.35);
+  border-radius: 18px;
+  box-shadow: 0 0 60px rgba(0, 180, 255, 0.15);
+}
+
+.start-title {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  background: linear-gradient(180deg, var(--c-white) 30%, var(--c-primary) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  margin-bottom: 8px;
+}
+
+.start-sub {
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  letter-spacing: 0.35em;
+  color: var(--c-primary);
+  margin-bottom: 36px;
+}
+
+.btn-start {
+  display: inline-block;
+  padding: 16px 48px;
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--c-bg);
+  background: linear-gradient(135deg, var(--c-primary), #4dd4ff);
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  box-shadow: 0 0 28px rgba(0, 180, 255, 0.5);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.btn-start:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 44px rgba(0, 180, 255, 0.7);
+}
+
+.start-hint {
+  margin-top: 28px;
+  font-size: 0.82rem;
+  color: var(--c-muted);
+  letter-spacing: 0.05em;
+}
+
+/* ---------- HUD ---------- */
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+}
+
+.hud.hidden {
+  display: none;
+}
+
+.hud-top-left {
+  position: absolute;
+  top: 24px;
+  left: 24px;
+}
+
+.hp-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.hp-label {
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--c-primary);
+}
+
+.hp-track {
+  width: 220px;
+  height: 10px;
+  background: rgba(20, 27, 48, 0.8);
+  border: 1px solid rgba(0, 180, 255, 0.35);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.hp-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #00b4ff, #4dd4ff);
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+.hp-text {
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--c-silver);
+}
+
+.hud-bottom-right {
+  position: absolute;
+  bottom: 28px;
+  right: 32px;
+  text-align: right;
+}
+
+.weapon-name {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  color: var(--c-primary);
+  margin-bottom: 6px;
+}
+
+.ammo-row {
+  font-family: var(--font-display);
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.ammo-mag {
+  font-size: 2.2rem;
+  font-weight: 900;
+  color: var(--c-white);
+  line-height: 1;
+}
+
+.ammo-sep {
+  font-size: 1.2rem;
+  color: var(--c-muted);
+}
+
+.ammo-reserve {
+  font-size: 1.2rem;
+  font-weight: 500;
+  color: var(--c-muted);
+}
+
+/* ---------- クロスヘア ---------- */
+.crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 20px;
+  height: 20px;
+}
+
+.crosshair::before,
+.crosshair::after {
+  content: '';
+  position: absolute;
+  background: var(--c-primary);
+  box-shadow: 0 0 6px rgba(0, 180, 255, 0.8);
+}
+
+.crosshair::before {
+  width: 2px;
+  height: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.crosshair::after {
+  width: 100%;
+  height: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+/* ---------- 操作説明（Phase 2-2 追加） ---------- */
+.controls-help {
+  position: absolute;
+  bottom: 24px;
+  left: 24px;
+  padding: 14px 18px;
+  background: rgba(10, 14, 26, 0.65);
+  border: 1px solid rgba(0, 180, 255, 0.25);
+  border-radius: 10px;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  color: var(--c-silver);
+  line-height: 1.9;
+  pointer-events: none;
+  z-index: 60;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.controls-help.hidden {
+  display: none;
+}
+
+.controls-help .key {
+  display: inline-block;
+  min-width: 52px;
+  margin-right: 8px;
+  color: var(--c-primary);
+  font-weight: 700;
+}
+/* ---------- ジャンプ状態表示（Phase 2-3） ---------- */
+.jump-status {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 18px;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 180, 255, 0.35);
+  background: rgba(10, 14, 26, 0.65);
+  color: var(--c-silver);
+  pointer-events: none;
+  z-index: 60;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: color 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+
+.jump-status.jump-grounded {
+  color: var(--c-muted);
+  border-color: rgba(138, 148, 168, 0.35);
+}
+
+.jump-status.jump-double_jump_ready {
+  color: var(--c-primary);
+  border-color: rgba(0, 180, 255, 0.6);
+  box-shadow: 0 0 14px rgba(0, 180, 255, 0.35);
+}
+
+.jump-status.jump-airborne {
+  color: #ffb454;
+  border-color: rgba(255, 180, 84, 0.5);
+}
+/* ---------- ダメージ演出（Phase 2-4） ---------- */
+.damage-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 55;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  box-shadow: inset 0 0 140px 40px rgba(255, 40, 40, 0.55);
+}
+
+.damage-vignette.active {
+  opacity: 1;
+}
+
+.hp-fill.hit {
+  background: linear-gradient(90deg, #ff4b4b, #ff8a8a) !important;
+  box-shadow: 0 0 18px rgba(255, 70, 70, 0.7);
+}
+
+.hp-fill.low {
+  background: linear-gradient(90deg, #ff4b4b, #ffb454);
+}
+
+/* ---------- 死亡画面（Phase 2-4） ---------- */
+#death-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 9, 17, 0.82);
+  z-index: 90;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+#death-screen.hidden {
+  opacity: 0;
+}
+
+.death-title {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 6vw, 3.4rem);
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  color: #ff4b4b;
+  text-shadow: 0 0 30px rgba(255, 70, 70, 0.6);
+  margin-bottom: 12px;
+}
+
+.death-sub {
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  letter-spacing: 0.3em;
+  color: var(--c-silver);
+  margin-bottom: 24px;
+}
+
+.respawn-countdown {
+  font-family: var(--font-display);
+  font-size: 3.2rem;
+  font-weight: 900;
+  color: var(--c-primary);
+  text-shadow: 0 0 24px rgba(0, 180, 255, 0.6);
+}
+/* ---------- Phase 2-5: 武器HUD・命中表示 ---------- */
+.weapon-slot {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--c-muted);
+  margin-bottom: 2px;
+}
+
+.ammo-mag.empty {
+  color: #ff4b4b;
+  text-shadow: 0 0 12px rgba(255, 70, 70, 0.6);
+}
+
+/* リロード表示 */
+.reload-indicator {
+  position: absolute;
+  bottom: 100px;
+  right: 32px;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--c-primary);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.reload-indicator.active {
+  opacity: 1;
+  animation: blink 0.6s ease-in-out infinite alternate;
+}
+
+@keyframes blink {
+  from { opacity: 0.3; }
+  to   { opacity: 1; }
+}
+
+/* ヒットマーカー（クロスヘアに重ねる） */
+.hit-marker {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.8);
+  width: 28px;
+  height: 28px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.08s ease, transform 0.08s ease;
+  z-index: 61;
+}
+
+.hit-marker::before,
+.hit-marker::after {
+  content: '';
+  position: absolute;
+  background: var(--c-white);
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.8);
+}
+
+.hit-marker::before {
+  width: 2px;
+  height: 100%;
+  left: 50%;
+  transform: translateX(-50%) rotate(45deg);
+}
+.hit-marker::after {
+  width: 2px;
+  height: 100%;
+  left: 50%;
+  transform: translateX(-50%) rotate(-45deg);
+}
+
+.hit-marker.active {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.hit-marker.active.head::before,
+.hit-marker.active.head::after {
+  background: #ffd54a;
+  box-shadow: 0 0 10px rgba(255, 213, 74, 0.9);
+}
+
+/* ダメージポップアップ */
+.damage-popup {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 900;
+  color: var(--c-white);
+  text-shadow: 0 0 12px rgba(0, 180, 255, 0.8);
+  pointer-events: none;
+  z-index: 62;
+  animation: popupUp 0.7s ease-out forwards;
+}
+
+.damage-popup.head {
+  color: #ffd54a;
+  text-shadow: 0 0 14px rgba(255, 213, 74, 0.9);
+}
+
+@keyframes popupUp {
+  0%   { opacity: 1; transform: translate(-50%, -50%) scale(0.9); }
+  100% { opacity: 0; transform: translate(-50%, -140%) scale(1.1); }
+}

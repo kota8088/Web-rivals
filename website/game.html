@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Web RIVALS — GAME</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- ===== 開始画面 ===== -->
+    <div id="start-screen" class="overlay">
+      <div class="start-panel">
+        <h1 class="start-title">WEB RIVALS</h1>
+        <p class="start-sub">FUTURISTIC FPS</p>
+        <button id="start-btn" class="btn-start">ENTER THE BATTLE</button>
+        <p class="start-hint">Click to lock mouse / WASD to move / Space to jump</p>
+      </div>
+    </div>
+
+    <!-- ===== HUD ===== -->
+    <div id="hud" class="hud hidden">
+      <!-- 左上：HP -->
+      <div class="hud-top-left">
+        <div class="hp-bar">
+          <span class="hp-label">HP</span>
+          <div class="hp-track"><div id="hp-fill" class="hp-fill"></div></div>
+          <span id="hp-text" class="hp-text">150 / 150</span>
+        </div>
+      </div>
+      <!-- 右下：武器情報 -->
+      <div class="hud-bottom-right">
+        <div class="weapon-info">
+          <span id="weapon-slot" class="weapon-slot">SLOT 1</span>
+          <span id="weapon-name" class="weapon-name">ASSAULT</span>
+          <div class="ammo-row">
+            <span id="ammo-mag" class="ammo-mag">20</span>
+            <span class="ammo-sep">/</span>
+            <span id="ammo-reserve" class="ammo-reserve">100</span>
+          </div>
+          <div id="reload-indicator" class="reload-indicator">RELOADING...</div>
+        </div>
+      </div>
+      <!-- 中央：クロスヘア -->
+      <div id="crosshair" class="crosshair"></div>
+
+      <!-- 左下：操作説明（Phase 2-2） -->
+      <div id="controls-help" class="controls-help hidden">
+        <div><span class="key">WASD</span>MOVE</div>
+        <div><span class="key">MOUSE</span>LOOK</div>
+        <div><span class="key">SPACE</span>JUMP</div>
+        <div><span class="key">SHIFT</span>DASH</div>
+        <div><span class="key">1-4</span>WEAPON</div>
+        <div><span class="key">T</span>TEST DAMAGE</div>
+        <div><span class="key">ESC</span>RELEASE MOUSE</div>
+      </div>
+
+      <!-- 中央下：ジャンプ状態（Phase 2-3） -->
+      <div id="jump-status" class="jump-status jump-grounded">GROUNDED</div>
+    </div>
+      <!-- Phase 2-5: ヒットマーカー -->
+      <div id="hit-marker" class="hit-marker"></div>
+    <!-- ダメージ演出（Phase 2-4） -->
+    <div id="damage-vignette" class="damage-vignette"></div>
+
+    <!-- 死亡画面（Phase 2-4） -->
+    <div id="death-screen" class="hidden">
+      <div class="death-title">YOU DIED</div>
+      <div class="death-sub">RESPAWNING IN</div>
+      <div class="respawn-countdown" id="respawn-countdown">3</div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/game/main.js"></script>
+</body>
+</html>
