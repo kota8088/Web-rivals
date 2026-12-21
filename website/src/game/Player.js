@@ -11,7 +11,7 @@ export class Player {
    * @param {THREE.PerspectiveCamera} camera
    * @param {THREE.Scene} scene
    * @param {import('./WeaponState.js').WeaponState} weaponState
-   * @param {import('./Map.js').Map} map
+   * @param {import('./Arena.js').Arena} map
    */
   constructor(camera, scene, weaponState, map) {
     this.camera = camera;
@@ -31,11 +31,13 @@ export class Player {
     );
     this.velocity = new THREE.Vector3(0, 0, 0);
     this.onGround = true;
-    this.yaw = 0;
+    this.yaw = PLAYER.SPAWN_YAW;
     this.pitch = 0;
 
     this.jumpsUsed = 0;
     this.maxJumps = this._computeMaxJumps();
+    this.slideTimer = 0;
+    this.slideCooldown = 0;
 
     this.keys = {
       forward: false,
@@ -44,8 +46,10 @@ export class Player {
       right: false,
       jump: false,
       dash: false,
+      slide: false,
     };
     this._jumpWasPressed = false;
+    this._slideWasPressed = false;
 
     this.sensitivity = PLAYER.MOUSE_SENSITIVITY;
 
@@ -78,10 +82,12 @@ export class Player {
   resetInput() {
     for (const k in this.keys) this.keys[k] = false;
     this._jumpWasPressed = false;
+    this._slideWasPressed = false;
   }
 
   getJumpState() {
     if (this.isDead) return 'DEAD';
+    if (this.slideTimer > 0) return 'SLIDING';
     if (this.onGround) return 'GROUNDED';
     if (this.jumpsUsed < this.maxJumps) return 'DOUBLE_JUMP_READY';
     return 'AIRBORNE';
@@ -114,13 +120,21 @@ export class Player {
       PLAYER.SPAWN_POSITION.z
     );
     this.velocity.set(0, 0, 0);
+    this.slideTimer = 0;
+    this.slideCooldown = 0;
     this.jumpsUsed = 0;
     this.onGround = true;
-    this.yaw = 0;
+    this.yaw = PLAYER.SPAWN_YAW;
     this.pitch = 0;
     this.resetInput();
     this._applyCameraTransform();
     console.log('[PLAYER] Respawned.');
+  }
+
+  _endSlide() {
+    if (this.slideTimer <= 0) return;
+    this.position.y += PLAYER.HEIGHT - PLAYER.SLIDE_HEIGHT;
+    this.slideTimer = 0;
   }
 
   update(dt) {
@@ -141,43 +155,79 @@ export class Player {
     if (this.keys.left) wish.sub(right);
     if (wish.lengthSq() > 0) wish.normalize();
 
-    const speed = PLAYER.WALK_SPEED * (this.keys.dash ? PLAYER.DASH_MULTIPLIER : 1.0);
-    const targetVelX = wish.x * speed;
-    const targetVelZ = wish.z * speed;
+    this.slideCooldown = Math.max(0, this.slideCooldown - dt);
+    const slidePressedEdge = this.keys.slide && !this._slideWasPressed;
+    this._slideWasPressed = this.keys.slide;
+    if (slidePressedEdge && this.onGround && this.slideCooldown <= 0) {
+      if (wish.lengthSq() === 0) wish.copy(forward);
+      this.velocity.x = wish.x * Math.max(this.velocity.length(), PLAYER.SLIDE_SPEED);
+      this.velocity.z = wish.z * Math.max(this.velocity.length(), PLAYER.SLIDE_SPEED);
+      this.position.y -= PLAYER.HEIGHT - PLAYER.SLIDE_HEIGHT;
+      this.slideTimer = PLAYER.SLIDE_DURATION;
+      this.slideCooldown = PLAYER.SLIDE_COOLDOWN;
+    }
 
-    const accel = (this.onGround ? 1.0 : PLAYER.AIR_CONTROL) * PLAYER.ACCEL;
-    const t = Math.min(1, accel * dt);
-    this.velocity.x += (targetVelX - this.velocity.x) * t;
-    this.velocity.z += (targetVelZ - this.velocity.z) * t;
+    const speed = PLAYER.WALK_SPEED * (this.keys.dash ? PLAYER.DASH_MULTIPLIER : 1.0);
+    if (this.slideTimer > 0) {
+      this.slideTimer = Math.max(0, this.slideTimer - dt);
+      this.velocity.x += wish.x * PLAYER.SLIDE_ACCEL * dt;
+      this.velocity.z += wish.z * PLAYER.SLIDE_ACCEL * dt;
+      const drag = Math.exp(-PLAYER.SLIDE_DRAG * dt);
+      this.velocity.x *= drag;
+      this.velocity.z *= drag;
+      const slideSpeed = Math.hypot(this.velocity.x, this.velocity.z);
+      if (slideSpeed > PLAYER.SLIDE_MAX_SPEED) {
+        const scale = PLAYER.SLIDE_MAX_SPEED / slideSpeed;
+        this.velocity.x *= scale;
+        this.velocity.z *= scale;
+      }
+      if (this.slideTimer <= 0) {
+        this.position.y += PLAYER.HEIGHT - PLAYER.SLIDE_HEIGHT;
+        this.slideTimer = 0;
+      }
+    } else {
+      const targetVelX = wish.x * speed;
+      const targetVelZ = wish.z * speed;
+      const accel = (this.onGround ? 1.0 : PLAYER.AIR_CONTROL) * PLAYER.ACCEL;
+      const t = Math.min(1, accel * dt);
+      this.velocity.x += (targetVelX - this.velocity.x) * t;
+      this.velocity.z += (targetVelZ - this.velocity.z) * t;
+    }
 
     // ---- ジャンプ ----
     const jumpPressedEdge = this.keys.jump && !this._jumpWasPressed;
+    this._jumpWasPressed = this.keys.jump;
+    if (jumpPressedEdge && this.slideTimer > 0) this._endSlide();
     if (jumpPressedEdge && this.jumpsUsed < this.maxJumps) {
       const isFirstJump = this.jumpsUsed === 0;
       this.velocity.y = isFirstJump ? PLAYER.JUMP_VELOCITY : PLAYER.DOUBLE_JUMP_VELOCITY;
       this.jumpsUsed += 1;
       this.onGround = false;
     }
-    this._jumpWasPressed = this.keys.jump;
 
     // ---- 重力 ----
     this.velocity.y -= PLAYER.GRAVITY * dt;
     if (this.velocity.y < -PLAYER.MAX_FALL_SPEED) this.velocity.y = -PLAYER.MAX_FALL_SPEED;
 
     // ---- 移動・衝突 ----
-    this._moveAxis('x', this.velocity.x * dt);
-    this._moveAxis('z', this.velocity.z * dt);
-    this._moveAxis('y', this.velocity.y * dt);
+    const bodyHeight = this.slideTimer > 0 ? PLAYER.SLIDE_HEIGHT : PLAYER.HEIGHT;
+    this._moveAxis('x', this.velocity.x * dt, bodyHeight);
+    this._moveAxis('z', this.velocity.z * dt, bodyHeight);
+    this._moveAxis('y', this.velocity.y * dt, bodyHeight);
 
     // ---- 地面判定（地形対応） ----
-    const feetY = this.position.y - PLAYER.HEIGHT;
+    const feetY = this.position.y - bodyHeight;
     const groundY = this.map
-      ? this.map.getGroundHeight(this.position.x, this.position.z, feetY + PLAYER.STEP_HEIGHT)
+      ? this.map.getGroundHeightForPlayer(
+        this.position.x,
+        this.position.z,
+        feetY + (this.onGround ? PLAYER.STEP_HEIGHT : 0)
+      )
       : 0;
 
     if (feetY <= groundY + 0.01) {
       // 地面に接地
-      this.position.y = groundY + PLAYER.HEIGHT;
+      this.position.y = groundY + bodyHeight;
       this.velocity.y = 0;
       this.onGround = true;
       this.jumpsUsed = 0;
@@ -193,35 +243,57 @@ export class Player {
     this._applyCameraTransform();
   }
 
-  _moveAxis(axis, amount) {
-    if (amount === 0) return;
+  _moveAxis(axis, amount, bodyHeight = PLAYER.HEIGHT) {
+    if (Math.abs(amount) < 0.0001) return;
 
-    const prev = this.position[axis];
-    this.position[axis] += amount;
-
-    const minY = this.position.y - PLAYER.HEIGHT + 0.1;
-    const maxY = this.position.y + 0.1;
     const r = PLAYER.RADIUS;
+    const steps = Math.max(1, Math.ceil(Math.abs(amount) / Math.max(r * 0.4, 0.08)));
+    const stepAmount = amount / steps;
 
-    const playerBox = new THREE.Box3(
-      new THREE.Vector3(this.position.x - r, minY, this.position.z - r),
-      new THREE.Vector3(this.position.x + r, maxY, this.position.z + r)
-    );
+    for (let i = 0; i < steps; i++) {
+      const previous = this.position[axis];
+      const previousFeet = this.position.y - bodyHeight;
+      const previousX = this.position.x;
+      const previousZ = this.position.z;
+      this.position[axis] += stepAmount;
 
-    // Map の AABB 衝突
-    if (this.map && this.map.intersects(playerBox)) {
-      // 段差判定：Y軸上方向への移動なら、段差が STEP_HEIGHT 以下なら乗せる
-      if (axis === 'y' && amount > 0) {
-        // 上方向移動中の衝突は無視（天井なし）
+      if (axis === 'x' || axis === 'z') {
+        if (this.map?.blocksRampSideEntry(previousX, previousZ, this.position.x, this.position.z)) {
+          this.position[axis] = previous;
+          this.velocity[axis] = 0;
+          return;
+        }
+        const candidateGround = this.map
+          ? this.map.getGroundHeightForPlayer(
+            this.position.x,
+            this.position.z,
+            previousFeet + (this.onGround ? PLAYER.STEP_HEIGHT : 0)
+          )
+          : 0;
+        if (this.onGround && candidateGround > previousFeet + 0.01) {
+          this.position.y = candidateGround + bodyHeight;
+        }
+      }
+
+      const minY = this.position.y - bodyHeight + 0.05;
+      const maxY = this.position.y - 0.05;
+      const playerBox = new THREE.Box3(
+        new THREE.Vector3(this.position.x - r, minY, this.position.z - r),
+        new THREE.Vector3(this.position.x + r, maxY, this.position.z + r)
+      );
+
+      if (this.map && this.map.intersects(playerBox)) {
+        this.position[axis] = previous;
+        if (axis === 'x' || axis === 'z') this.position.y = previousFeet + bodyHeight;
+        this.velocity[axis] = 0;
+        if (axis === 'y' && stepAmount < 0) {
+          this.onGround = true;
+          this.jumpsUsed = 0;
+        } else if (axis === 'y' && stepAmount > 0) {
+          this.velocity.y = 0;
+        }
         return;
       }
-      this.position[axis] = prev;
-      this.velocity[axis] = 0;
-      if (axis === 'y' && amount < 0) {
-        this.onGround = true;
-        this.jumpsUsed = 0;
-      }
-      return;
     }
   }
 

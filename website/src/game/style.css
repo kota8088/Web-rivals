@@ -312,6 +312,12 @@ html, body {
   color: #ffb454;
   border-color: rgba(255, 180, 84, 0.5);
 }
+
+.jump-status.jump-sliding {
+  color: #4dd4ff;
+  border-color: rgba(77, 212, 255, 0.7);
+  box-shadow: 0 0 14px rgba(0, 180, 255, 0.35);
+}
 /* ---------- ダメージ演出（Phase 2-4） ---------- */
 .damage-vignette {
   position: absolute;

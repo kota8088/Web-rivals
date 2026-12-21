@@ -21,6 +21,13 @@ export const PLAYER = {
 
   HEIGHT: 1.7,
   RADIUS: 0.4,
+  SLIDE_HEIGHT: 1.2,
+  SLIDE_SPEED: 10.0,
+  SLIDE_MAX_SPEED: 12.0,
+  SLIDE_ACCEL: 7.0,
+  SLIDE_DRAG: 1.8,
+  SLIDE_DURATION: 0.7,
+  SLIDE_COOLDOWN: 1.0,
   EYE_MIN_PITCH: -Math.PI / 2 + 0.05,
   EYE_MAX_PITCH: Math.PI / 2 - 0.05,
 
@@ -28,12 +35,13 @@ export const PLAYER = {
 
   FALL_RESPAWN_Y: -20,
 
-  // 点対称スポーン地点（(x,z) と (-x,-z) の2箇所）
-  SPAWN_POSITION: { x: 0, y: 1.7, z: 14 },
-  SPAWN_POSITION_MIRROR: { x: 0, y: 1.7, z: -14 },
+  // arena.stl 内の点対称スポーン地点。y は STL の地面高から設定する。
+  SPAWN_POSITION: { x: -10, y: 0, z: -7 },
+  SPAWN_POSITION_MIRROR: { x: 10, y: 0, z: 7 },
+  SPAWN_YAW: -3 * Math.PI / 4,
 
   // 地面判定の許容値（段差を乗り越えられる高さ）
-  STEP_HEIGHT: 0.35,
+  STEP_HEIGHT: 0.55,
   // 登れる最大傾斜角（度）
   MAX_SLOPE_DEG: 50,
 };

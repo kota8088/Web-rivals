@@ -10,7 +10,7 @@ import { WeaponState } from './WeaponState.js';
 import { Weapons } from './Weapons.js';
 import { Target } from './Target.js';
 import { WeaponViewModel } from './WeaponViewModel.js';
-import { Map as GameMap } from './Map.js';
+import { Arena } from './Arena.js';
 import { PLAYER, WEAPON_SLOTS } from './constants.js';
 
 // ---------- レンダラー ----------
@@ -60,7 +60,8 @@ rimLight.position.set(0, 6, -22);
 scene.add(rimLight);
 
 // ---------- マップ ----------
-const gameMap = new GameMap(scene);
+const gameMap = new Arena(scene);
+let arenaReady = false;
 
 // ---------- 武器・プレイヤー ----------
 const weaponState = new WeaponState();
@@ -110,7 +111,7 @@ const damageVignette = document.getElementById('damage-vignette');
 const pointerLockSupported = 'pointerLockElement' in document;
 
 function requestLock() {
-  if (!pointerLockSupported) return;
+  if (!pointerLockSupported || startBtn.disabled) return;
   canvas.requestPointerLock();
 }
 
@@ -130,6 +131,35 @@ function onPointerLockChange() {
 document.addEventListener('pointerlockchange', onPointerLockChange);
 document.addEventListener('pointerlockerror', () => {
   console.warn('[Web RIVALS] Pointer Lock に失敗しました。');
+});
+
+startBtn.disabled = true;
+startBtn.textContent = 'LOADING ARENA...';
+gameMap.ready.then(() => {
+  for (const spawn of [PLAYER.SPAWN_POSITION, PLAYER.SPAWN_POSITION_MIRROR]) {
+    const groundY = gameMap.getGroundHeight(spawn.x, spawn.z) ?? 0;
+    spawn.y = groundY + PLAYER.HEIGHT;
+  }
+  player.position.set(
+    PLAYER.SPAWN_POSITION.x,
+    PLAYER.SPAWN_POSITION.y,
+    PLAYER.SPAWN_POSITION.z
+  );
+  player.yaw = PLAYER.SPAWN_YAW;
+  player.velocity.set(0, 0, 0);
+  player.onGround = true;
+  player._applyCameraTransform();
+
+  for (const target of targets) {
+    target.position.y = gameMap.getGroundHeight(target.position.x, target.position.z) ?? 0;
+    target.group.position.y = target.position.y;
+  }
+  arenaReady = true;
+  startBtn.disabled = false;
+  startBtn.textContent = 'ENTER THE BATTLE';
+}).catch((error) => {
+  console.error('[Web RIVALS] Failed to load arena.stl', error);
+  startBtn.textContent = 'ARENA FAILED TO LOAD';
 });
 
 startBtn.addEventListener('click', requestLock);
@@ -166,42 +196,71 @@ const keyMap = {
   Space: 'jump',
   ShiftLeft: 'dash',
   ShiftRight: 'dash',
+  KeyC: 'slide',
 };
 
+function getKeyCode(e) {
+  const fallback = {
+    w: 'KeyW',
+    a: 'KeyA',
+    s: 'KeyS',
+    d: 'KeyD',
+    c: 'KeyC',
+    ' ': 'Space',
+  };
+  return e.code || fallback[e.key.toLowerCase()] || e.key;
+}
+
+Object.defineProperty(window, 'test', {
+  configurable: true,
+  get() {
+    const position = {
+      x: Number(player.position.x.toFixed(2)),
+      y: Number(player.position.y.toFixed(2)),
+      z: Number(player.position.z.toFixed(2)),
+      sliding: player.slideTimer > 0,
+      alive: !player.isDead,
+    };
+    console.info('[Web RIVALS] Player position:', position);
+    return position;
+  },
+});
+
 window.addEventListener('keydown', (e) => {
-  const name = keyMap[e.code];
+  const code = getKeyCode(e);
+  const name = keyMap[code];
   if (name) {
     player.setKey(name, true);
-    if (e.code === 'Space') e.preventDefault();
+    if (code === 'Space') e.preventDefault();
   }
 
   if (player.isDead) return;
 
-  if (e.code === 'KeyT') {
+  if (code === 'KeyT') {
     player.takeDamage(20, 'test');
     triggerDamageVignette();
   }
 
-  if (e.code === 'Digit1') {
+  if (code === 'Digit1') {
     if (weaponState.setWeapon(WEAPON_SLOTS[1])) viewModel.setVisible(weaponState.current);
   }
-  if (e.code === 'Digit2') {
+  if (code === 'Digit2') {
     if (weaponState.setWeapon(WEAPON_SLOTS[2])) viewModel.setVisible(weaponState.current);
   }
 
-  if (e.code === 'KeyR') {
+  if (code === 'KeyR') {
     weapons.tryReload(performance.now() / 1000);
   }
 
-  if (e.code === 'KeyY') {
+  if (code === 'KeyY') {
     for (const t of targets) t.reset();
   }
-});
+}, { capture: true });
 
 window.addEventListener('keyup', (e) => {
-  const name = keyMap[e.code];
+  const name = keyMap[getKeyCode(e)];
   if (name) player.setKey(name, false);
-});
+}, { capture: true });
 
 window.addEventListener('blur', () => {
   player.resetInput();
@@ -297,16 +356,18 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const now = performance.now() / 1000;
 
-  player.update(dt);
+  if (arenaReady) player.update(dt);
 
-  if (!player.isDead) {
+  if (arenaReady && !player.isDead) {
     weapons.update(now, dt);
-  } else {
+  } else if (player.isDead) {
     weapons.setMouseDown(false);
   }
 
-  checkRespawn();
-  updateHUD();
+  if (arenaReady) {
+    checkRespawn();
+    updateHUD();
+  }
   renderer.render(scene, camera);
 }
 
