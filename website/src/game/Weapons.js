@@ -13,10 +13,12 @@ export class Weapons {
    * @param {THREE.Camera} camera
    * @param {import('./Target.js').Target[]} targets
    */
-  constructor(weaponState, camera, targets) {
+  constructor(weaponState, camera, targets, map = null) {
     this.weaponState = weaponState;
     this.camera = camera;
     this.targets = targets;
+    this.map = map;
+    this.isMeleeAttacking = false;
 
     this.raycaster = new THREE.Raycaster();
     this.center = new THREE.Vector2(0, 0); // 画面中央
@@ -60,7 +62,7 @@ export class Weapons {
       ammo.isReloading = false;
     }
 
-    // 射撃処理
+    // 射撃・近接攻撃処理
     if (this.mouseDown || this.mouseDownEdge) {
       this._tryFire(now);
     }
@@ -75,7 +77,14 @@ export class Weapons {
   _tryFire(now) {
     const ammo = this.weaponState.getCurrentAmmo();
     const def = this.weaponState.getCurrentDef();
-    if (!ammo || !def) return;
+    if (!def) return;
+
+    if (def.id === WEAPON_IDS.FISTS) {
+      this._tryMelee(now);
+      return;
+    }
+
+    if (!ammo) return;
     if (ammo.isReloading) return;
     if (ammo.mag <= 0) {
       // 弾切れ状態でトリガーを引いた場合も自動リロードを試みる
@@ -125,5 +134,51 @@ export class Weapons {
   _emitHitFeedback(result) {
     const ev = new CustomEvent('wr-hit', { detail: result });
     window.dispatchEvent(ev);
+  }
+
+  _tryMelee(now) {
+    const def = this.weaponState.getCurrentDef();
+    if (!def || def.id !== WEAPON_IDS.FISTS) return;
+    if (!def.auto && !this.mouseDownEdge) return;
+    if (now - this.lastFireTime < def.fireInterval) return;
+    this.lastFireTime = now;
+    this.isMeleeAttacking = true;
+    window.dispatchEvent(new CustomEvent('wr-melee-swing'));
+
+    this.raycaster.setFromCamera(this.center, this.camera);
+    this.raycaster.far = def.meleeRange;
+
+    const blockers = this.map?.mesh ? [this.map.mesh] : [];
+    const meshes = [];
+    for (const target of this.targets) {
+      if (target.alive) meshes.push(...target.hitMeshes);
+    }
+
+    const hits = this.raycaster.intersectObjects([...blockers, ...meshes], false);
+    if (hits.length === 0) return;
+
+    const hit = hits[0];
+    if (!hit.object.userData?.target) return;
+
+    const target = hit.object.userData.target;
+    if (!this.targets.includes(target) || !target.alive) return;
+
+    const worldHit = hit.point;
+    const toTarget = worldHit.clone().sub(this.camera.position);
+    if (toTarget.length() > def.meleeRange) return;
+
+    const forward = new THREE.Vector3();
+    this.camera.getWorldDirection(forward);
+    if (forward.dot(toTarget.normalize()) < 0.25) return;
+
+    const result = target.applyHit(false, def.headDamage, def.bodyDamage);
+    this._emitHitFeedback(result);
+  }
+
+  resetForRespawn() {
+    this.lastFireTime = 0;
+    this.mouseDown = false;
+    this.mouseDownEdge = false;
+    this.isMeleeAttacking = false;
   }
 }

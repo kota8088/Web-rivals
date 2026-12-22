@@ -6,6 +6,7 @@
 import { WEAPON_IDS, WEAPONS, IMPLEMENTED_WEAPONS } from './constants.js';
 
 function createAmmoState(def) {
+  if (def.magSize == null) return null;
   return {
     mag: def.magSize,
     reserve: def.reserveMax,

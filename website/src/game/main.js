@@ -76,7 +76,7 @@ const targets = [
 ];
 
 // ---------- 武器システム ----------
-const weapons = new Weapons(weaponState, camera, targets);
+const weapons = new Weapons(weaponState, camera, targets, gameMap);
 
 // ---------- 武器ビューモデル ----------
 const viewModel = new WeaponViewModel(camera);
@@ -106,6 +106,7 @@ const weaponSlotEl = document.getElementById('weapon-slot');
 const reloadIndicatorEl = document.getElementById('reload-indicator');
 const hitMarkerEl = document.getElementById('hit-marker');
 const damageVignette = document.getElementById('damage-vignette');
+const meleeStatsEl = document.getElementById('melee-stats');
 
 // ---------- Pointer Lock ----------
 const pointerLockSupported = 'pointerLockElement' in document;
@@ -247,6 +248,9 @@ window.addEventListener('keydown', (e) => {
   if (code === 'Digit2') {
     if (weaponState.setWeapon(WEAPON_SLOTS[2])) viewModel.setVisible(weaponState.current);
   }
+  if (code === 'Digit3') {
+    if (weaponState.setWeapon(WEAPON_SLOTS[3])) viewModel.setVisible(weaponState.current);
+  }
 
   if (code === 'KeyR') {
     weapons.tryReload(performance.now() / 1000);
@@ -303,6 +307,10 @@ window.addEventListener('wr-hit', (e) => {
   }
 });
 
+window.addEventListener('wr-melee-swing', () => {
+  viewModel.punch();
+});
+
 // ---------- HUD更新 ----------
 function updateHUD() {
   const hpPct = (player.hp / player.maxHp) * 100;
@@ -318,7 +326,23 @@ function updateHUD() {
 
   const def = weaponState.getCurrentDef();
   const ammo = weaponState.getCurrentAmmo();
-  if (def && ammo) {
+  if (def && def.id === 'fists') {
+    if (weaponNameEl) weaponNameEl.textContent = 'Fists';
+    if (weaponSlotEl) weaponSlotEl.textContent = 'SLOT 3';
+    if (ammoMagEl) ammoMagEl.style.display = 'none';
+    if (ammoReserveEl) ammoReserveEl.style.display = 'none';
+    const ammoRow = document.querySelector('.ammo-row');
+    if (ammoRow) ammoRow.style.display = 'none';
+    if (reloadIndicatorEl) reloadIndicatorEl.classList.remove('active');
+    if (meleeStatsEl) {
+      meleeStatsEl.textContent = 'Melee / DMG 30 / Interval 0.5s';
+      meleeStatsEl.classList.add('active');
+    }
+  } else if (def && ammo) {
+    if (ammoMagEl) ammoMagEl.style.display = '';
+    if (ammoReserveEl) ammoReserveEl.style.display = '';
+    const ammoRow = document.querySelector('.ammo-row');
+    if (ammoRow) ammoRow.style.display = '';
     if (weaponNameEl) weaponNameEl.textContent = def.label;
     if (weaponSlotEl) weaponSlotEl.textContent = 'SLOT ' + def.slot;
     if (ammoMagEl) ammoMagEl.textContent = ammo.mag;
@@ -328,6 +352,7 @@ function updateHUD() {
     }
     const out = ammo.mag <= 0 && !ammo.isReloading;
     if (ammoMagEl) ammoMagEl.classList.toggle('empty', out);
+    if (meleeStatsEl) meleeStatsEl.classList.remove('active');
   }
 
   if (player.isDead) {
@@ -344,6 +369,7 @@ function checkRespawn() {
   if (wasDead && !player.isDead) {
     weaponState.resetAll();
     viewModel.setVisible(weaponState.current);
+    weapons.resetForRespawn();
   }
   wasDead = player.isDead;
 }
@@ -357,6 +383,7 @@ function animate() {
   const now = performance.now() / 1000;
 
   if (arenaReady) player.update(dt);
+  viewModel.update(dt);
 
   if (arenaReady && !player.isDead) {
     weapons.update(now, dt);

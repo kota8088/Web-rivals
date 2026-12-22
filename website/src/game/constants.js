@@ -12,8 +12,9 @@ export const PLAYER = {
   ACCEL: 40.0,
   AIR_CONTROL: 0.6,
 
-  JUMP_VELOCITY: 6.0,
-  DOUBLE_JUMP_VELOCITY: 5.2,
+  // 旧設定 6.0 / 重力18.0 の到達高度を約1.5倍にする
+  JUMP_VELOCITY: 7.35,
+  DOUBLE_JUMP_VELOCITY: 6.37,
   GRAVITY: 18.0,
   MAX_JUMPS_DEFAULT: 1,
   MAX_JUMPS_FISTS: 2,
@@ -60,7 +61,7 @@ export const WEAPON_SLOTS = {
   4: WEAPON_IDS.GRENADE,
 };
 
-export const IMPLEMENTED_WEAPONS = [WEAPON_IDS.ASSAULT, WEAPON_IDS.PISTOL];
+export const IMPLEMENTED_WEAPONS = [WEAPON_IDS.ASSAULT, WEAPON_IDS.PISTOL, WEAPON_IDS.FISTS];
 
 export const WEAPONS = {
   [WEAPON_IDS.ASSAULT]: {
@@ -88,6 +89,21 @@ export const WEAPONS = {
     auto: false,
     reloadTime: 2.0,
     recoil: 0,
+  },
+  [WEAPON_IDS.FISTS]: {
+    id: WEAPON_IDS.FISTS,
+    label: 'Fists',
+    slot: 3,
+    weaponClass: 'Melee',
+    magSize: null,
+    reserveMax: null,
+    bodyDamage: 30,
+    headDamage: 30,
+    fireInterval: 0.5,
+    auto: true,
+    reloadTime: 0,
+    recoil: 0,
+    meleeRange: 2.2,
   },
 };
 
