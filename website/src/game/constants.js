@@ -1,6 +1,6 @@
 /* ============================================================
    Web RIVALS — Game Constants
-   Phase 2-6: 地形・マップ・衝突
+   Phase 2-7: Fists・ジャンプ高・スライド距離
    ============================================================ */
 
 export const PLAYER = {
@@ -12,8 +12,10 @@ export const PLAYER = {
   ACCEL: 40.0,
   AIR_CONTROL: 0.6,
 
-  JUMP_VELOCITY: 6.0,
-  DOUBLE_JUMP_VELOCITY: 5.2,
+  // 通常ジャンプの頂点上昇を直前（1.5倍 / 実測 1.44m）から約20%引き上げ（理論 1.80m / 1.5 * 1.2 = 1.8）。
+  // こぶし2段ジャンプも同じ比率で引き上げ、重力と落下上限は維持する。
+  JUMP_VELOCITY: 6 * Math.sqrt(1.8),
+  DOUBLE_JUMP_VELOCITY: 5.2 * Math.sqrt(1.8),
   GRAVITY: 18.0,
   MAX_JUMPS_DEFAULT: 1,
   MAX_JUMPS_FISTS: 2,
@@ -22,12 +24,13 @@ export const PLAYER = {
   HEIGHT: 1.7,
   RADIUS: 0.4,
   SLIDE_HEIGHT: 1.2,
-  SLIDE_SPEED: 10.0,
-  SLIDE_MAX_SPEED: 12.0,
-  SLIDE_ACCEL: 7.0,
-  SLIDE_DRAG: 1.8,
-  SLIDE_DURATION: 0.7,
-  SLIDE_COOLDOWN: 1.0,
+  // 前進スライドの実測距離 5.10m を約 2 倍にする。上限で加速の積み増しを止める。
+  SLIDE_SPEED: 11.2,
+  SLIDE_MAX_SPEED: 13.0,
+  SLIDE_ACCEL: 3.4,
+  SLIDE_DRAG: 0.9,
+  SLIDE_DURATION: 1.25,
+  SLIDE_COOLDOWN: 1.5,
   EYE_MIN_PITCH: -Math.PI / 2 + 0.05,
   EYE_MAX_PITCH: Math.PI / 2 - 0.05,
 
@@ -60,7 +63,7 @@ export const WEAPON_SLOTS = {
   4: WEAPON_IDS.GRENADE,
 };
 
-export const IMPLEMENTED_WEAPONS = [WEAPON_IDS.ASSAULT, WEAPON_IDS.PISTOL];
+export const IMPLEMENTED_WEAPONS = [WEAPON_IDS.ASSAULT, WEAPON_IDS.PISTOL, WEAPON_IDS.FISTS];
 
 export const WEAPONS = {
   [WEAPON_IDS.ASSAULT]: {
@@ -88,6 +91,22 @@ export const WEAPONS = {
     auto: false,
     reloadTime: 2.0,
     recoil: 0,
+  },
+  [WEAPON_IDS.FISTS]: {
+    id: WEAPON_IDS.FISTS,
+    label: 'FISTS',
+    slot: 3,
+    melee: true,
+    magSize: 0,
+    reserveMax: 0,
+    headDamage: 30,
+    bodyDamage: 30,
+    fireInterval: 0.5,
+    auto: true,
+    reloadTime: 0,
+    recoil: 0,
+    range: 2.3,
+    meleeDot: 0.2,
   },
 };
 

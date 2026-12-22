@@ -76,7 +76,7 @@ const targets = [
 ];
 
 // ---------- 武器システム ----------
-const weapons = new Weapons(weaponState, camera, targets);
+const weapons = new Weapons(weaponState, camera, targets, gameMap, player);
 
 // ---------- 武器ビューモデル ----------
 const viewModel = new WeaponViewModel(camera);
@@ -99,11 +99,13 @@ const hpText = document.getElementById('hp-text');
 const jumpStatusEl = document.getElementById('jump-status');
 const deathScreen = document.getElementById('death-screen');
 const respawnCountdown = document.getElementById('respawn-countdown');
+const weaponSlotsEl = document.getElementById('weapon-slots');
 const weaponNameEl = document.getElementById('weapon-name');
 const ammoMagEl = document.getElementById('ammo-mag');
 const ammoReserveEl = document.getElementById('ammo-reserve');
 const weaponSlotEl = document.getElementById('weapon-slot');
 const reloadIndicatorEl = document.getElementById('reload-indicator');
+const crosshairEl = document.getElementById('crosshair');
 const hitMarkerEl = document.getElementById('hit-marker');
 const damageVignette = document.getElementById('damage-vignette');
 
@@ -241,11 +243,11 @@ window.addEventListener('keydown', (e) => {
     triggerDamageVignette();
   }
 
-  if (code === 'Digit1') {
-    if (weaponState.setWeapon(WEAPON_SLOTS[1])) viewModel.setVisible(weaponState.current);
-  }
-  if (code === 'Digit2') {
-    if (weaponState.setWeapon(WEAPON_SLOTS[2])) viewModel.setVisible(weaponState.current);
+  if (code === 'Digit1' || code === 'Digit2' || code === 'Digit3') {
+    const slot = Number(code.slice(5));
+    if (weaponState.setWeapon(WEAPON_SLOTS[slot])) {
+      viewModel.setVisible(weaponState.current);
+    }
   }
 
   if (code === 'KeyR') {
@@ -282,6 +284,15 @@ function triggerDamageVignette() {
 
 // ---------- 命中演出 ----------
 let hitMarkerTimer = null;
+let punchTimer = null;
+window.addEventListener('wr-melee', () => {
+  viewModel.playPunch();
+  if (!crosshairEl) return;
+  crosshairEl.classList.add('punch');
+  clearTimeout(punchTimer);
+  punchTimer = setTimeout(() => crosshairEl.classList.remove('punch'), 140);
+});
+
 window.addEventListener('wr-hit', (e) => {
   const { isHead, damage, dead } = e.detail;
   if (!hitMarkerEl) return;
@@ -316,18 +327,33 @@ function updateHUD() {
     jumpStatusEl.className = 'jump-status jump-' + st.toLowerCase();
   }
 
+  if (weaponSlotsEl) {
+    weaponSlotsEl.querySelectorAll('.weapon-slot-item').forEach((el) => {
+      el.classList.toggle('active', el.dataset.slot === weaponState.current);
+    });
+  }
+
   const def = weaponState.getCurrentDef();
   const ammo = weaponState.getCurrentAmmo();
-  if (def && ammo) {
+  if (def) {
     if (weaponNameEl) weaponNameEl.textContent = def.label;
     if (weaponSlotEl) weaponSlotEl.textContent = 'SLOT ' + def.slot;
-    if (ammoMagEl) ammoMagEl.textContent = ammo.mag;
-    if (ammoReserveEl) ammoReserveEl.textContent = ammo.reserve;
-    if (reloadIndicatorEl) {
-      reloadIndicatorEl.classList.toggle('active', ammo.isReloading);
+    if (def.melee) {
+      if (ammoMagEl) {
+        ammoMagEl.textContent = '—';
+        ammoMagEl.classList.remove('empty');
+      }
+      if (ammoReserveEl) ammoReserveEl.textContent = '—';
+      if (reloadIndicatorEl) reloadIndicatorEl.classList.remove('active');
+    } else if (ammo) {
+      if (ammoMagEl) ammoMagEl.textContent = ammo.mag;
+      if (ammoReserveEl) ammoReserveEl.textContent = ammo.reserve;
+      if (reloadIndicatorEl) {
+        reloadIndicatorEl.classList.toggle('active', ammo.isReloading);
+      }
+      const out = ammo.mag <= 0 && !ammo.isReloading;
+      if (ammoMagEl) ammoMagEl.classList.toggle('empty', out);
     }
-    const out = ammo.mag <= 0 && !ammo.isReloading;
-    if (ammoMagEl) ammoMagEl.classList.toggle('empty', out);
   }
 
   if (player.isDead) {
@@ -343,6 +369,7 @@ let wasDead = false;
 function checkRespawn() {
   if (wasDead && !player.isDead) {
     weaponState.resetAll();
+    weapons.resetCombat();
     viewModel.setVisible(weaponState.current);
   }
   wasDead = player.isDead;
@@ -362,7 +389,9 @@ function animate() {
     weapons.update(now, dt);
   } else if (player.isDead) {
     weapons.setMouseDown(false);
+    viewModel.stopPunch();
   }
+  viewModel.update(dt);
 
   if (arenaReady) {
     checkRespawn();
@@ -373,4 +402,4 @@ function animate() {
 
 animate();
 
-console.log('[Web RIVALS] Phase 2-6 initialized.');
+console.log('[Web RIVALS] Phase 2-7 initialized.');

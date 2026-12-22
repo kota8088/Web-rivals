@@ -244,6 +244,14 @@ html, body {
   top: 50%;
   transform: translateY(-50%);
 }
+
+.crosshair {
+  transition: transform 0.08s ease;
+}
+
+.crosshair.punch {
+  transform: translate(-50%, -50%) scale(1.4);
+}
 /* ---------- 操作説明（Phase 2-2 追加） ---------- */
 .controls-help {
   position: absolute;
@@ -386,6 +394,41 @@ html, body {
   text-shadow: 0 0 24px rgba(0, 180, 255, 0.6);
 }
 /* ---------- Phase 2-5: 武器HUD・命中表示 ---------- */
+.weapon-slots {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.weapon-slot-item {
+  min-width: 76px;
+  padding: 4px 8px;
+  border: 1px solid rgba(138, 148, 168, 0.35);
+  border-radius: 6px;
+  background: rgba(10, 14, 26, 0.55);
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--c-muted);
+  text-align: center;
+}
+
+.weapon-slot-item span {
+  display: block;
+  margin-bottom: 1px;
+  font-size: 0.58rem;
+  color: var(--c-primary);
+}
+
+.weapon-slot-item.active {
+  color: var(--c-white);
+  border-color: rgba(0, 180, 255, 0.75);
+  background: rgba(0, 180, 255, 0.14);
+  box-shadow: 0 0 12px rgba(0, 180, 255, 0.35);
+}
+
 .weapon-slot {
   display: block;
   font-family: var(--font-display);

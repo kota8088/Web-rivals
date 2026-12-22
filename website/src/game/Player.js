@@ -1,6 +1,6 @@
 /* ============================================================
    Web RIVALS — Player
-   Phase 2-6: 地形対応の地面判定・段差処理
+   Phase 2-7: Fists の2段ジャンプ、ジャンプ高、スライド距離
    ============================================================ */
 
 import * as THREE from 'three';
@@ -55,8 +55,13 @@ export class Player {
 
     if (this.weaponState) {
       this.weaponState.onChange(() => {
-        this.maxJumps = this._computeMaxJumps();
-        if (this.jumpsUsed > this.maxJumps) this.jumpsUsed = this.maxJumps;
+        const nextMax = this._computeMaxJumps();
+        if (nextMax < this.maxJumps && !this.onGround && this.jumpsUsed > 0) {
+          this.jumpsUsed = PLAYER.MAX_JUMPS_FISTS;
+        } else if (this.jumpsUsed > nextMax) {
+          this.jumpsUsed = nextMax;
+        }
+        this.maxJumps = nextMax;
       });
     }
 
@@ -106,6 +111,8 @@ export class Player {
     this.isDead = true;
     this.respawnTimer = PLAYER.RESPAWN_DELAY_MS / 1000;
     this.resetInput();
+    this._endSlide();
+    this.jumpsUsed = 0;
     this.velocity.set(0, 0, 0);
     console.log('[PLAYER] Died. Respawning in', this.respawnTimer, 's');
   }
@@ -123,6 +130,7 @@ export class Player {
     this.slideTimer = 0;
     this.slideCooldown = 0;
     this.jumpsUsed = 0;
+    this.maxJumps = this._computeMaxJumps();
     this.onGround = true;
     this.yaw = PLAYER.SPAWN_YAW;
     this.pitch = 0;
@@ -158,10 +166,20 @@ export class Player {
     this.slideCooldown = Math.max(0, this.slideCooldown - dt);
     const slidePressedEdge = this.keys.slide && !this._slideWasPressed;
     this._slideWasPressed = this.keys.slide;
-    if (slidePressedEdge && this.onGround && this.slideCooldown <= 0) {
+    if (
+      slidePressedEdge &&
+      this.onGround &&
+      this.slideTimer <= 0 &&
+      this.slideCooldown <= 0
+    ) {
       if (wish.lengthSq() === 0) wish.copy(forward);
-      this.velocity.x = wish.x * Math.max(this.velocity.length(), PLAYER.SLIDE_SPEED);
-      this.velocity.z = wish.z * Math.max(this.velocity.length(), PLAYER.SLIDE_SPEED);
+      const horizontalSpeed = Math.hypot(this.velocity.x, this.velocity.z);
+      const launch = Math.min(
+        PLAYER.SLIDE_MAX_SPEED,
+        Math.max(horizontalSpeed, PLAYER.SLIDE_SPEED)
+      );
+      this.velocity.x = wish.x * launch;
+      this.velocity.z = wish.z * launch;
       this.position.y -= PLAYER.HEIGHT - PLAYER.SLIDE_HEIGHT;
       this.slideTimer = PLAYER.SLIDE_DURATION;
       this.slideCooldown = PLAYER.SLIDE_COOLDOWN;
@@ -233,6 +251,9 @@ export class Player {
       this.jumpsUsed = 0;
     } else {
       this.onGround = false;
+      if (this.slideTimer > 0 && feetY > (groundY ?? -Infinity) + 0.2) {
+        this._endSlide();
+      }
     }
 
     // ---- 落下リスポーン ----

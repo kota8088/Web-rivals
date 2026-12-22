@@ -1,7 +1,7 @@
 /* ============================================================
    Web RIVALS — Weapons
    Phase 2-5: 射撃・リロード・Raycaster命中判定
-   Phase 2-6: 自動リロード対応
+   Phase 2-7: Fists（近接）
    ============================================================ */
 
 import * as THREE from 'three';
@@ -12,16 +12,21 @@ export class Weapons {
    * @param {import('./WeaponState.js').WeaponState} weaponState
    * @param {THREE.Camera} camera
    * @param {import('./Target.js').Target[]} targets
+   * @param {import('./Arena.js').Arena | null} arena
+   * @param {{ isDead?: boolean } | null} player
    */
-  constructor(weaponState, camera, targets) {
+  constructor(weaponState, camera, targets, arena = null, player = null) {
     this.weaponState = weaponState;
     this.camera = camera;
     this.targets = targets;
+    this.arena = arena;
+    this.player = player;
 
     this.raycaster = new THREE.Raycaster();
     this.center = new THREE.Vector2(0, 0); // 画面中央
 
     this.lastFireTime = 0;
+    this.lastMeleeTime = 0;
     this.mouseDown = false;
     this.mouseDownEdge = false; // 押した瞬間
   }
@@ -33,11 +38,19 @@ export class Weapons {
     this.mouseDown = down;
   }
 
+  /** 死亡・復活時に攻撃入力と間隔を初期化する */
+  resetCombat() {
+    this.mouseDown = false;
+    this.mouseDownEdge = false;
+    this.lastFireTime = 0;
+    this.lastMeleeTime = 0;
+  }
+
   /** Rキーまたは自動リロード要求 */
   tryReload(now) {
     const ammo = this.weaponState.getCurrentAmmo();
     const def = this.weaponState.getCurrentDef();
-    if (!ammo || !def) return false;
+    if (!ammo || !def || def.melee) return false;
     if (ammo.isReloading) return false;
     if (ammo.mag >= def.magSize) return false;
     if (ammo.reserve <= 0) return false;
@@ -60,8 +73,8 @@ export class Weapons {
       ammo.isReloading = false;
     }
 
-    // 射撃処理
-    if (this.mouseDown || this.mouseDownEdge) {
+    // 射撃・近接。死亡中は攻撃しない。
+    if (!this.player?.isDead && (this.mouseDown || this.mouseDownEdge)) {
       this._tryFire(now);
     }
 
@@ -75,7 +88,12 @@ export class Weapons {
   _tryFire(now) {
     const ammo = this.weaponState.getCurrentAmmo();
     const def = this.weaponState.getCurrentDef();
-    if (!ammo || !def) return;
+    if (!def || this.player?.isDead) return;
+    if (def.melee) {
+      this._tryMelee(now, def);
+      return;
+    }
+    if (!ammo) return;
     if (ammo.isReloading) return;
     if (ammo.mag <= 0) {
       // 弾切れ状態でトリガーを引いた場合も自動リロードを試みる
@@ -93,7 +111,10 @@ export class Weapons {
     // 弾消費
     ammo.mag -= 1;
 
-    // Raycaster 発射
+    // Raycaster 発射。近接攻撃が far を短くしたままにしない。
+    this.camera.updateMatrixWorld(true);
+    this.raycaster.near = 0;
+    this.raycaster.far = Infinity;
     this.raycaster.setFromCamera(this.center, this.camera);
 
     // 生存ターゲットのメッシュを収集
@@ -122,8 +143,73 @@ export class Weapons {
     }
   }
 
+  _tryMelee(now, def) {
+    if (!def.auto && !this.mouseDownEdge) return;
+    if (now - this.lastMeleeTime < def.fireInterval) return;
+    this.lastMeleeTime = now;
+    this._emit(new CustomEvent('wr-melee'));
+
+    this.camera.updateMatrixWorld(true);
+    const origin = new THREE.Vector3();
+    this.camera.getWorldPosition(origin);
+    const forward = new THREE.Vector3();
+    this.camera.getWorldDirection(forward);
+
+    const range = def.range ?? 2.3;
+    const minDot = def.meleeDot ?? 0.2;
+    let best = null;
+
+    for (const target of this.targets) {
+      if (!target.alive) continue;
+      target.group.updateMatrixWorld(true);
+      for (const mesh of target.hitMeshes) {
+        const center = new THREE.Vector3();
+        mesh.getWorldPosition(center);
+        const toCenter = center.sub(origin);
+        const dist = toCenter.length();
+        if (dist < 1e-4) continue;
+        const dir = toCenter.multiplyScalar(1 / dist);
+        if (dir.dot(forward) < minDot) continue;
+
+        this.raycaster.set(origin, dir);
+        this.raycaster.near = 0;
+        this.raycaster.far = range;
+        const hits = this.raycaster.intersectObject(mesh, false);
+        if (hits.length === 0 || hits[0].distance > range) continue;
+        if (this._arenaBlocks(origin, dir, hits[0].distance)) continue;
+        if (!best || hits[0].distance < best.distance) {
+          best = {
+            target,
+            isHead: !!mesh.userData.isHead,
+            distance: hits[0].distance,
+          };
+        }
+      }
+    }
+
+    if (!best) return;
+    const result = best.target.applyHit(best.isHead, def.headDamage, def.bodyDamage);
+    this._emitHitFeedback(result);
+  }
+
+  _arenaBlocks(origin, dir, distance) {
+    const mesh = this.arena?.mesh;
+    if (!mesh) return false;
+    mesh.updateMatrixWorld(true);
+    this.raycaster.set(origin, dir);
+    this.raycaster.near = 0;
+    this.raycaster.far = distance;
+    const hits = this.raycaster.intersectObject(mesh, false);
+    return hits.some((hit) => hit.distance < distance - 0.05);
+  }
+
   _emitHitFeedback(result) {
-    const ev = new CustomEvent('wr-hit', { detail: result });
-    window.dispatchEvent(ev);
+    this._emit(new CustomEvent('wr-hit', { detail: result }));
+  }
+
+  _emit(event) {
+    if (typeof window !== 'undefined' && window.dispatchEvent) {
+      window.dispatchEvent(event);
+    }
   }
 }
