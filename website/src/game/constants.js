@@ -1,6 +1,6 @@
 /* ============================================================
    Web RIVALS — Game Constants
-   Phase 2-7: Fists・ジャンプ高・スライド距離
+   Phase 2-8: Grenade・Quick Actions・Crouch/Slide・Arena外壁延長・壁テクスチャ
    ============================================================ */
 
 export const PLAYER = {
@@ -23,7 +23,12 @@ export const PLAYER = {
 
   HEIGHT: 1.7,
   RADIUS: 0.4,
-  SLIDE_HEIGHT: 1.2,
+  CROUCH_HEIGHT: 1.25,
+  CROUCH_SPEED: 3.5,
+  // スライドは通常しゃがみと明確に異なる低い専用姿勢＋カメラ傾きを使用する
+  SLIDE_HEIGHT: 0.92,
+  SLIDE_CAMERA_ROLL: 0.085,
+  POSTURE_LERP_SPEED: 14.0,
   // 前進スライドの実測距離 5.10m を約 2 倍にする。上限で加速の積み増しを止める。
   SLIDE_SPEED: 11.2,
   SLIDE_MAX_SPEED: 13.0,
@@ -31,6 +36,15 @@ export const PLAYER = {
   SLIDE_DRAG: 0.9,
   SLIDE_DURATION: 1.25,
   SLIDE_COOLDOWN: 1.5,
+  // エアスライド専用調整（地上スライドには影響させない）
+  AIR_SLIDE_SPEED_BOOST: 1.35,
+  AIR_SLIDE_MAX_SPEED: 17.5,
+  AIR_SLIDE_ACCEL: 2.2,
+  AIR_SLIDE_DRAG: 0.15,
+  AIR_SLIDE_DURATION_SCALE: 0.6,
+  // エアスライド中のみ重力を少し弱め、滑空しすぎない範囲で落下を緩やかにする
+  AIR_SLIDE_GRAVITY_SCALE: 0.55,
+  AIR_SLIDE_MAX_FALL_SPEED: 14.0,
   EYE_MIN_PITCH: -Math.PI / 2 + 0.05,
   EYE_MAX_PITCH: Math.PI / 2 - 0.05,
 
@@ -63,7 +77,20 @@ export const WEAPON_SLOTS = {
   4: WEAPON_IDS.GRENADE,
 };
 
-export const IMPLEMENTED_WEAPONS = [WEAPON_IDS.ASSAULT, WEAPON_IDS.PISTOL, WEAPON_IDS.FISTS];
+export const IMPLEMENTED_WEAPONS = [
+  WEAPON_IDS.ASSAULT,
+  WEAPON_IDS.PISTOL,
+  WEAPON_IDS.FISTS,
+  WEAPON_IDS.GRENADE,
+];
+
+export const ADS = {
+  BASE_FOV: 75,
+  DEFAULT_FOV: 58,
+  TRANSITION_SPEED: 14.0,
+  DEFAULT_MOVE_SPEED_MULTIPLIER: 0.72,
+  ASSAULT_ROOT_POS: { x: 0, y: -0.132, z: -0.52 },
+};
 
 export const WEAPONS = {
   [WEAPON_IDS.ASSAULT]: {
@@ -78,6 +105,13 @@ export const WEAPONS = {
     auto: true,
     reloadTime: 2.0,
     recoil: 0,
+    ads: {
+      enabled: true,
+      fov: 56,
+      moveSpeedMultiplier: 0.72,
+      hipSpread: 0.018,
+      adsSpread: 0.003,
+    },
   },
   [WEAPON_IDS.PISTOL]: {
     id: WEAPON_IDS.PISTOL,
@@ -91,6 +125,9 @@ export const WEAPONS = {
     auto: false,
     reloadTime: 2.0,
     recoil: 0,
+    ads: {
+      enabled: false,
+    },
   },
   [WEAPON_IDS.FISTS]: {
     id: WEAPON_IDS.FISTS,
@@ -107,6 +144,103 @@ export const WEAPONS = {
     recoil: 0,
     range: 2.3,
     meleeDot: 0.2,
+  },
+  [WEAPON_IDS.GRENADE]: {
+    id: WEAPON_IDS.GRENADE,
+    label: 'GRENADE',
+    slot: 4,
+    throwable: true,
+    magSize: 1,
+    reserveMax: 0,
+    headDamage: 2,
+    bodyDamage: 1,
+    fireInterval: 0.25,
+    auto: false,
+    reloadTime: 0,
+    recoil: 0,
+  },
+};
+
+export const GRENADE = {
+  COOLDOWN_ID: 'grenade',
+  COOLDOWN: 15.0,
+  DIRECT_BODY_DAMAGE: 1,
+  DIRECT_HEAD_DAMAGE: 2,
+  EXPLOSION_DAMAGE: 75,
+  EXPLOSION_RADIUS: 6.0,
+  FUSE_AFTER_STOP: 3.0,
+
+  // 爆風による自分へのノックバック（ダメージは与えない）
+  SELF_KNOCKBACK_RADIUS: 6.0,
+  SELF_KNOCKBACK_SPEED: 13.5,
+  SELF_KNOCKBACK_UP_SPEED: 7.5,
+  SELF_KNOCKBACK_MIN_SCALE: 0.35,
+  SELF_KNOCKBACK_CONTROL_TIME: 0.38,
+
+  RADIUS: 0.16,
+  GRAVITY: 18.0,
+  // 投擲射程倍率（通常投擲・チャージ投擲・Quick Utility 共通で調整可能）
+  RANGE_SCALE: 1.0,
+  // 左クリック長押しするほど速度が下がり投擲距離が短くなる（44.9m から適度に短縮）
+  MAX_THROW_SPEED: 26.5,
+  MIN_THROW_SPEED: 7.8,
+  MAX_CHARGE_TIME: 1.5,
+  DROP_SPEED: 3.5,
+  UPWARD_BIAS: 0.21,
+
+  RESTITUTION: 0.45,
+  FRICTION: 0.68,
+  ROLL_DRAG: 4.0,
+  STOP_SPEED: 0.45,
+  STOP_CONFIRM_TIME: 0.12,
+  MAX_FLIGHT_TIME: 12.0,
+
+  PREVIEW_STEP: 1 / 60,
+  PREVIEW_MAX_STEPS: 720,
+};
+
+export const DEFAULT_KEY_BINDINGS = {
+  forward: 'KeyW',
+  back: 'KeyS',
+  left: 'KeyA',
+  right: 'KeyD',
+  jump: 'Space',
+  dash: 'ShiftLeft',
+  crouchSlide: 'KeyC',
+  quickMelee: 'KeyF',
+  quickUtility: 'KeyG',
+  reload: 'KeyR',
+  slot1: 'Digit1',
+  slot2: 'Digit2',
+  slot3: 'Digit3',
+  slot4: 'Digit4',
+};
+
+export const ARENA_WALL = {
+  // arena.stl の構造座標は 1.5m グリッド（y は 1.0, 2.5, 5.5, 7.0, 8.5, 10.0）
+  TILE_SIZE: 1.5,
+  BASE_Y: 1.0,
+  OUTER_VISUAL_TOP_Y: 10.0,
+  // 外壁の当たり判定のみ上方向へ延長（見た目・形状は変更しない）
+  EXTENDED_COLLIDER_TOP_Y: 40.0,
+  TEXTURE: {
+    size: 512,
+    panelsPerTile: 2,
+    baseColor: '#f1f4f8',
+    panelInnerColor: '#fafcff',
+    lineColor: '#b7c1ce',
+    crossColor: '#8d99aa',
+    lineWidth: 4,
+    crossWidth: 14,
+    crossArm: 34,
+    roughness: 0.84,
+    metalness: 0.04,
+  },
+  // 床・坂は壁と同じ CanvasTexture を再利用し、わずかにトーンを抑えて視認性を確保
+  FLOOR_SURFACE: {
+    color: 0xe6ecf4,
+    roughness: 0.9,
+    metalness: 0.03,
   },
 };
 

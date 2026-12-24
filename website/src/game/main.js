@@ -1,6 +1,6 @@
 /* ============================================================
    Web RIVALS — Game Entry Point
-   Phase 2-6: 地形・マップ・衝突システム統合
+   Phase 2-8: Grenade・Quick Actions・Crouch/Slide・Arena外壁延長・壁テクスチャ・HUD
    ============================================================ */
 
 import * as THREE from 'three';
@@ -11,7 +11,12 @@ import { Weapons } from './Weapons.js';
 import { Target } from './Target.js';
 import { WeaponViewModel } from './WeaponViewModel.js';
 import { Arena } from './Arena.js';
-import { PLAYER, WEAPON_SLOTS } from './constants.js';
+import { CooldownSystem } from './CooldownSystem.js';
+import { InputSystem } from './InputSystem.js';
+import { GrenadeSystem } from './GrenadeSystem.js';
+import { GrenadeAimPreview } from './GrenadeAimPreview.js';
+import { QuickActionSystem } from './QuickActionSystem.js';
+import { ADS, GRENADE, PLAYER, WEAPON_IDS, WEAPON_SLOTS } from './constants.js';
 
 // ---------- レンダラー ----------
 const canvas = document.getElementById('game-canvas');
@@ -24,11 +29,11 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // ---------- シーン ----------
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0a0e1a);
-scene.fog = new THREE.Fog(0x0a0e1a, 35, 90);
+scene.fog = new THREE.Fog(0x0a0e1a, 35, 95);
 
 // ---------- カメラ ----------
 const camera = new THREE.PerspectiveCamera(
-  75,
+  ADS.BASE_FOV,
   window.innerWidth / window.innerHeight,
   0.1,
   200
@@ -36,10 +41,10 @@ const camera = new THREE.PerspectiveCamera(
 scene.add(camera);
 
 // ---------- ライト ----------
-scene.add(new THREE.AmbientLight(0x404860, 1.2));
+scene.add(new THREE.AmbientLight(0x8896ad, 1.35));
 
-const keyLight = new THREE.DirectionalLight(0x00b4ff, 2.5);
-keyLight.position.set(10, 20, 10);
+const keyLight = new THREE.DirectionalLight(0xeef6ff, 2.2);
+keyLight.position.set(10, 22, 10);
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.width = 1024;
 keyLight.shadow.mapSize.height = 1024;
@@ -51,27 +56,28 @@ keyLight.shadow.camera.top = 40;
 keyLight.shadow.camera.bottom = -40;
 scene.add(keyLight);
 
-const fillLight = new THREE.PointLight(0xc0c8d8, 0.8, 60);
-fillLight.position.set(-12, 8, -12);
+const fillLight = new THREE.PointLight(0xc0d4f0, 0.9, 65);
+fillLight.position.set(-12, 10, -12);
 scene.add(fillLight);
 
-const rimLight = new THREE.PointLight(0x6a5cff, 1.0, 50);
-rimLight.position.set(0, 6, -22);
+const rimLight = new THREE.PointLight(0x6a5cff, 0.9, 55);
+rimLight.position.set(0, 8, -22);
 scene.add(rimLight);
 
 // ---------- マップ ----------
 const gameMap = new Arena(scene);
 let arenaReady = false;
 
-// ---------- 武器・プレイヤー ----------
+// ---------- 入力・クールダウン・武器・プレイヤー ----------
+const inputSystem = new InputSystem();
+const cooldowns = new CooldownSystem();
 const weaponState = new WeaponState();
 const player = new Player(camera, scene, weaponState, gameMap);
 
 // ---------- テストターゲット ----------
-// マップ上に配置（既存のターゲット位置を調整）
 const targets = [
-  new Target(scene, { x: 0, y: 2.0, z: 0 }),      // 中央高台上
-  new Target(scene, { x: 10, y: 0, z: 2 }),        // 足場上（高さは Target 内部で +BODY）
+  new Target(scene, { x: 0, y: 2.0, z: 0 }),
+  new Target(scene, { x: 10, y: 0, z: 2 }),
   new Target(scene, { x: -10, y: 0, z: -2 }),
 ];
 
@@ -81,6 +87,65 @@ const weapons = new Weapons(weaponState, camera, targets, gameMap, player);
 // ---------- 武器ビューモデル ----------
 const viewModel = new WeaponViewModel(camera);
 viewModel.setVisible(weaponState.current);
+
+// ---------- グレネード / 軌道予測 / クイックアクション ----------
+const grenadeSystem = new GrenadeSystem(scene, camera, gameMap, targets, cooldowns, player);
+const aimPreview = new GrenadeAimPreview(scene, camera, gameMap);
+const quickActions = new QuickActionSystem(
+  weaponState,
+  weapons,
+  grenadeSystem,
+  viewModel,
+  player
+);
+
+// ---------- ADS（右クリック長押し）状態管理 ----------
+let rightMouseDown = false;
+
+function shouldEnableADS() {
+  if (!rightMouseDown) return false;
+  if (document.pointerLockElement !== canvas) return false;
+  if (player.isDead) return false;
+  if (quickActions.activeType) return false;
+  return weapons.canADS(weaponState.current);
+}
+
+function syncADSState() {
+  const active = shouldEnableADS();
+  const def = weaponState.getCurrentDef();
+  const moveMult = def?.ads?.moveSpeedMultiplier ?? ADS.DEFAULT_MOVE_SPEED_MULTIPLIER;
+  viewModel.setADS(active);
+  player.setADS(active, moveMult);
+  weapons.setADS(active, viewModel.getADSAlpha());
+}
+
+function cancelADS(immediate = false) {
+  rightMouseDown = false;
+  if (immediate) {
+    viewModel.resetADS();
+    player.setADS(false);
+    weapons.setADS(false, 0);
+    if (camera.fov !== ADS.BASE_FOV) {
+      camera.fov = ADS.BASE_FOV;
+      camera.updateProjectionMatrix();
+    }
+  } else {
+    syncADSState();
+  }
+}
+
+weaponState.onChange((nextId) => {
+  if (nextId !== WEAPON_IDS.GRENADE) {
+    grenadeSystem.cancelCharge();
+    aimPreview.hide();
+  }
+  // 武器切り替え時は ADS を自動解除
+  if (!weapons.canADS(nextId)) {
+    cancelADS(false);
+  } else {
+    cancelADS(false);
+  }
+});
 
 // ---------- リサイズ ----------
 window.addEventListener('resize', () => {
@@ -108,6 +173,12 @@ const reloadIndicatorEl = document.getElementById('reload-indicator');
 const crosshairEl = document.getElementById('crosshair');
 const hitMarkerEl = document.getElementById('hit-marker');
 const damageVignette = document.getElementById('damage-vignette');
+const grenadeHudEl = document.getElementById('grenade-hud');
+const grenadeKeyLabelEl = document.getElementById('grenade-key-label');
+const grenadeStatusEl = document.getElementById('grenade-status');
+const grenadeCdFillEl = document.getElementById('grenade-cd-fill');
+const grenadeChargeWrapEl = document.getElementById('grenade-charge-wrap');
+const grenadeChargeFillEl = document.getElementById('grenade-charge-fill');
 
 // ---------- Pointer Lock ----------
 const pointerLockSupported = 'pointerLockElement' in document;
@@ -126,6 +197,9 @@ function onPointerLockChange() {
   } else {
     player.resetInput();
     weapons.setMouseDown(false);
+    grenadeSystem.cancelCharge();
+    aimPreview.hide();
+    cancelADS(false);
     if (controlsHelp) controlsHelp.classList.add('hidden');
   }
 }
@@ -170,6 +244,7 @@ canvas.addEventListener('click', () => {
     requestLock();
   }
 });
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------- マウス ----------
 document.addEventListener('mousemove', (e) => {
@@ -178,62 +253,89 @@ document.addEventListener('mousemove', (e) => {
 });
 
 document.addEventListener('mousedown', (e) => {
-  if (e.button !== 0) return;
   if (document.pointerLockElement !== canvas) return;
   if (player.isDead) return;
-  weapons.setMouseDown(true);
+
+  const isGrenadeEquipped = weaponState.current === WEAPON_IDS.GRENADE;
+  if (e.button === 0) {
+    if (isGrenadeEquipped) {
+      grenadeSystem.startCharge();
+    } else {
+      weapons.setMouseDown(true);
+    }
+  } else if (e.button === 2) {
+    e.preventDefault();
+    rightMouseDown = true;
+    if (isGrenadeEquipped) {
+      cancelADS(false);
+      grenadeSystem.throwDrop();
+    } else {
+      syncADSState();
+    }
+  }
 });
 
 document.addEventListener('mouseup', (e) => {
-  if (e.button !== 0) return;
-  weapons.setMouseDown(false);
+  if (e.button === 0) {
+    if (grenadeSystem.isCharging) {
+      grenadeSystem.releaseCharge();
+    }
+    weapons.setMouseDown(false);
+  } else if (e.button === 2) {
+    rightMouseDown = false;
+    syncADSState();
+  }
 });
 
-// ---------- キー入力 ----------
-const keyMap = {
-  KeyW: 'forward',
-  KeyS: 'back',
-  KeyA: 'left',
-  KeyD: 'right',
-  Space: 'jump',
-  ShiftLeft: 'dash',
-  ShiftRight: 'dash',
-  KeyC: 'slide',
+// ---------- キー入力（InputSystem 経由） ----------
+const playerKeyActionMap = {
+  forward: 'forward',
+  back: 'back',
+  left: 'left',
+  right: 'right',
+  jump: 'jump',
+  dash: 'dash',
+  crouchSlide: 'slide',
 };
 
-function getKeyCode(e) {
-  const fallback = {
-    w: 'KeyW',
-    a: 'KeyA',
-    s: 'KeyS',
-    d: 'KeyD',
-    c: 'KeyC',
-    ' ': 'Space',
-  };
-  return e.code || fallback[e.key.toLowerCase()] || e.key;
-}
+const slotActionMap = {
+  slot1: 1,
+  slot2: 2,
+  slot3: 3,
+  slot4: 4,
+};
 
 Object.defineProperty(window, 'test', {
   configurable: true,
   get() {
-    const position = {
+    const state = {
       x: Number(player.position.x.toFixed(2)),
       y: Number(player.position.y.toFixed(2)),
       z: Number(player.position.z.toFixed(2)),
       sliding: player.slideTimer > 0,
+      airSliding: player.slideTimer > 0 && !player.onGround,
+      crouching: player.isCrouching,
       alive: !player.isDead,
+      weapon: weaponState.current,
+      ads: viewModel.isADS,
+      adsAlpha: Number(viewModel.getADSAlpha().toFixed(2)),
+      fov: Number(camera.fov.toFixed(1)),
+      grenadeCooldown: Number(grenadeSystem.getCooldownRemaining().toFixed(2)),
+      bindings: inputSystem.getBindings(),
     };
-    console.info('[Web RIVALS] Player position:', position);
-    return position;
+    console.info('[Web RIVALS] Player state:', state);
+    return state;
   },
 });
 
 window.addEventListener('keydown', (e) => {
-  const code = getKeyCode(e);
-  const name = keyMap[code];
-  if (name) {
-    player.setKey(name, true);
-    if (code === 'Space') e.preventDefault();
+  const code = inputSystem.normalizeEventCode(e);
+  const action = inputSystem.getActionForCode(code);
+
+  const playerKey = action ? playerKeyActionMap[action] : null;
+  if (playerKey) {
+    player.setKey(playerKey, true);
+    if (code === 'Space' || code === 'ControlLeft') e.preventDefault();
   }
 
   if (player.isDead) return;
@@ -241,32 +343,68 @@ window.addEventListener('keydown', (e) => {
   if (code === 'KeyT') {
     player.takeDamage(20, 'test');
     triggerDamageVignette();
-  }
-
-  if (code === 'Digit1' || code === 'Digit2' || code === 'Digit3') {
-    const slot = Number(code.slice(5));
-    if (weaponState.setWeapon(WEAPON_SLOTS[slot])) {
-      viewModel.setVisible(weaponState.current);
-    }
-  }
-
-  if (code === 'KeyR') {
-    weapons.tryReload(performance.now() / 1000);
+    return;
   }
 
   if (code === 'KeyY') {
     for (const t of targets) t.reset();
+    return;
+  }
+
+  if (e.repeat) return;
+
+  const slot = action ? slotActionMap[action] : null;
+  if (slot) {
+    const targetWeapon = WEAPON_SLOTS[slot];
+    if (targetWeapon) {
+      quickActions.notifyManualWeaponSwitch();
+      if (weaponState.setWeapon(targetWeapon)) {
+        viewModel.setVisible(weaponState.current);
+      }
+    }
+    return;
+  }
+
+  if (action === 'reload') {
+    weapons.tryReload(performance.now() / 1000);
+    return;
+  }
+
+  if (action === 'quickMelee') {
+    cancelADS(false);
+    quickActions.triggerQuickMelee(performance.now() / 1000);
+    return;
+  }
+
+  if (action === 'quickUtility') {
+    cancelADS(false);
+    quickActions.triggerQuickUtility();
   }
 }, { capture: true });
 
 window.addEventListener('keyup', (e) => {
-  const name = keyMap[getKeyCode(e)];
-  if (name) player.setKey(name, false);
+  const code = inputSystem.normalizeEventCode(e);
+  const action = inputSystem.getActionForCode(code);
+  const playerKey = action ? playerKeyActionMap[action] : null;
+  if (playerKey) player.setKey(playerKey, false);
 }, { capture: true });
 
 window.addEventListener('blur', () => {
   player.resetInput();
   weapons.setMouseDown(false);
+  grenadeSystem.cancelCharge();
+  aimPreview.hide();
+  cancelADS(false);
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    player.resetInput();
+    weapons.setMouseDown(false);
+    grenadeSystem.cancelCharge();
+    aimPreview.hide();
+    cancelADS(false);
+  }
 });
 
 // ---------- ダメージ演出 ----------
@@ -282,7 +420,7 @@ function triggerDamageVignette() {
   }, 260);
 }
 
-// ---------- 命中演出 ----------
+// ---------- 命中・近接演出 ----------
 let hitMarkerTimer = null;
 let punchTimer = null;
 window.addEventListener('wr-melee', () => {
@@ -333,6 +471,31 @@ function updateHUD() {
     });
   }
 
+  // グレネード共通クールダウン表示
+  const grenadeRemaining = cooldowns.getRemaining(GRENADE.COOLDOWN_ID);
+  const grenadeReady = grenadeRemaining <= 0;
+  const grenadeProgress = cooldowns.getProgress(GRENADE.COOLDOWN_ID);
+  if (grenadeKeyLabelEl) {
+    grenadeKeyLabelEl.textContent = inputSystem.getDisplayLabel('quickUtility');
+  }
+  if (grenadeHudEl) {
+    grenadeHudEl.classList.toggle('ready', grenadeReady);
+    grenadeHudEl.classList.toggle('cooling', !grenadeReady);
+  }
+  if (grenadeStatusEl) {
+    grenadeStatusEl.textContent = grenadeReady
+      ? 'READY'
+      : `${grenadeRemaining.toFixed(1)}s`;
+  }
+  if (grenadeCdFillEl) {
+    grenadeCdFillEl.style.width = `${Math.round(grenadeProgress * 100)}%`;
+  }
+  if (grenadeChargeWrapEl && grenadeChargeFillEl) {
+    const showCharge = weaponState.current === WEAPON_IDS.GRENADE && grenadeSystem.isCharging;
+    grenadeChargeWrapEl.classList.toggle('hidden', !showCharge);
+    grenadeChargeFillEl.style.width = `${Math.round(grenadeSystem.getChargeRatio() * 100)}%`;
+  }
+
   const def = weaponState.getCurrentDef();
   const ammo = weaponState.getCurrentAmmo();
   if (def) {
@@ -344,6 +507,15 @@ function updateHUD() {
         ammoMagEl.classList.remove('empty');
       }
       if (ammoReserveEl) ammoReserveEl.textContent = '—';
+      if (reloadIndicatorEl) reloadIndicatorEl.classList.remove('active');
+    } else if (def.throwable) {
+      if (ammoMagEl) {
+        ammoMagEl.textContent = grenadeReady ? '1' : '0';
+        ammoMagEl.classList.toggle('empty', !grenadeReady);
+      }
+      if (ammoReserveEl) {
+        ammoReserveEl.textContent = grenadeReady ? 'READY' : `${Math.ceil(grenadeRemaining)}s`;
+      }
       if (reloadIndicatorEl) reloadIndicatorEl.classList.remove('active');
     } else if (ammo) {
       if (ammoMagEl) ammoMagEl.textContent = ammo.mag;
@@ -364,12 +536,25 @@ function updateHUD() {
   }
 }
 
-// ---------- リスポーン時の弾薬リセット ----------
+// ---------- 死亡・リスポーン連携 ----------
 let wasDead = false;
-function checkRespawn() {
+function checkDeathAndRespawn() {
+  if (!wasDead && player.isDead) {
+    weapons.setMouseDown(false);
+    grenadeSystem.cancelCharge();
+    aimPreview.hide();
+    quickActions.reset();
+    cancelADS(true);
+    viewModel.stopPunch();
+  }
   if (wasDead && !player.isDead) {
     weaponState.resetAll();
     weapons.resetCombat();
+    grenadeSystem.reset();
+    aimPreview.reset();
+    quickActions.reset();
+    cooldowns.resetAll();
+    cancelADS(true);
     viewModel.setVisible(weaponState.current);
   }
   wasDead = player.isDead;
@@ -383,18 +568,48 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const now = performance.now() / 1000;
 
-  if (arenaReady) player.update(dt);
+  if (arenaReady) {
+    cooldowns.update(dt);
+    player.update(dt);
+    quickActions.update(dt);
+    grenadeSystem.update(dt);
+  }
 
   if (arenaReady && !player.isDead) {
+    syncADSState();
     weapons.update(now, dt);
-  } else if (player.isDead) {
-    weapons.setMouseDown(false);
-    viewModel.stopPunch();
+    const showPreview = weaponState.current === WEAPON_IDS.GRENADE && grenadeSystem.canThrow();
+    aimPreview.update(showPreview, grenadeSystem.chargeTime, false);
+  } else {
+    aimPreview.hide();
+    if (player.isDead) {
+      weapons.setMouseDown(false);
+      cancelADS(true);
+      viewModel.stopPunch();
+    }
   }
   viewModel.update(dt);
+  weapons.setADS(shouldEnableADS(), viewModel.getADSAlpha());
+
+  // カメラ FOV の滑らかな ADS 補間（フレームレート非依存）
+  const activeDef = weaponState.getCurrentDef();
+  const targetFov = shouldEnableADS()
+    ? (activeDef?.ads?.fov ?? ADS.DEFAULT_FOV)
+    : ADS.BASE_FOV;
+  const fovLerp = 1 - Math.exp(-ADS.TRANSITION_SPEED * dt);
+  if (Math.abs(camera.fov - targetFov) > 0.01) {
+    camera.fov += (targetFov - camera.fov) * fovLerp;
+    camera.updateProjectionMatrix();
+  } else if (camera.fov !== targetFov) {
+    camera.fov = targetFov;
+    camera.updateProjectionMatrix();
+  }
+  if (crosshairEl) {
+    crosshairEl.classList.toggle('ads', viewModel.getADSAlpha() > 0.5);
+  }
 
   if (arenaReady) {
-    checkRespawn();
+    checkDeathAndRespawn();
     updateHUD();
   }
   renderer.render(scene, camera);
@@ -402,4 +617,4 @@ function animate() {
 
 animate();
 
-console.log('[Web RIVALS] Phase 2-7 initialized.');
+console.log('[Web RIVALS] Phase 2-8 initialized.');

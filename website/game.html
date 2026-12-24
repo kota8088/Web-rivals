@@ -18,7 +18,7 @@
         <h1 class="start-title">WEB RIVALS</h1>
         <p class="start-sub">FUTURISTIC FPS</p>
         <button id="start-btn" class="btn-start">ENTER THE BATTLE</button>
-        <p class="start-hint">Click to lock mouse / WASD move / Space jump / C slide / 1-3 weapons</p>
+        <p class="start-hint">Click to lock mouse / WASD move / Space jump / C or Ctrl slide·crouch / F melee / G grenade / 1-4 weapons</p>
       </div>
     </div>
 
@@ -39,6 +39,24 @@
             <div class="weapon-slot-item active" data-slot="assault"><span>1</span>ASSAULT</div>
             <div class="weapon-slot-item" data-slot="pistol"><span>2</span>PISTOL</div>
             <div class="weapon-slot-item" data-slot="fists"><span>3</span>FISTS</div>
+            <div class="weapon-slot-item" data-slot="grenade"><span>4</span>GRENADE</div>
+          </div>
+          <!-- Phase 2-8: グレネード共通クールダウン表示 -->
+          <div id="grenade-hud" class="grenade-hud ready">
+            <div class="grenade-hud-top">
+              <span class="grenade-key" id="grenade-key-label">G</span>
+              <span class="grenade-label">GRENADE</span>
+              <span class="grenade-status" id="grenade-status">READY</span>
+            </div>
+            <div class="grenade-cd-track">
+              <div id="grenade-cd-fill" class="grenade-cd-fill"></div>
+            </div>
+          </div>
+          <div id="grenade-charge-wrap" class="grenade-charge-wrap hidden">
+            <span class="grenade-charge-label">CHARGE (SHORTEN)</span>
+            <div class="grenade-charge-track">
+              <div id="grenade-charge-fill" class="grenade-charge-fill"></div>
+            </div>
           </div>
           <span id="weapon-slot" class="weapon-slot">SLOT 1</span>
           <span id="weapon-name" class="weapon-name">ASSAULT</span>
@@ -59,9 +77,12 @@
         <div><span class="key">MOUSE</span>LOOK</div>
         <div><span class="key">SPACE</span>JUMP</div>
         <div><span class="key">SHIFT</span>DASH</div>
-        <div><span class="key">C</span>SLIDE</div>
-        <div><span class="key">MOUSE1</span>FIRE / PUNCH</div>
-        <div><span class="key">1-3</span>WEAPON</div>
+        <div><span class="key">C/CTRL</span>CROUCH / SLIDE</div>
+        <div><span class="key">MOUSE1</span>FIRE / HOLD GRENADE</div>
+        <div><span class="key">MOUSE2</span>DROP GRENADE</div>
+        <div><span class="key">F</span>QUICK MELEE</div>
+        <div><span class="key">G</span>QUICK GRENADE</div>
+        <div><span class="key">1-4</span>WEAPON</div>
         <div><span class="key">FISTS</span>DOUBLE JUMP</div>
         <div><span class="key">T</span>TEST DAMAGE</div>
         <div><span class="key">CONSOLE</span>TYPE TEST FOR POSITION</div>
